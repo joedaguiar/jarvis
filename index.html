@@ -1536,7 +1536,7 @@ function cartaoCiclo(p, ciclo) {
   else { const cedo = ciclo === 'mensal' && hs < d20, u = urgencia(ag ? ag.data : (d20 || hs)); st = `<div class="pj-reu u-${u}"><small>${ciclo === 'semanal' ? 'Reunião da semana' : 'Reunião de medição'}${u === 'late' ? ' · atrasado' : u === 'hoje' ? ' · hoje' : ''}</small><b>${cedo ? 'Agendar a partir de ' + fmtData(d20) : 'A agendar'}</b><button class="btn sm ${u === 'late' || u === 'hoje' ? 'pri' : ''}" data-agendar="${p.id}|${pk}">Agendar</button></div>`; }
   const etHtml = ciclo === 'mensal' ? (ets.length
       ? ets.sort((a, b) => a.data.localeCompare(b.data)).map(x => `<label class="pj-et ${x.feito ? 'done' : (u => u === 'late' || u === 'hoje' ? 'u-' + u : 'u-neutro')(x.semData ? '' : urgencia(x.data))}"><input type="checkbox" data-ctl="${p.id}|${x.pkey}|${x.tkey}" ${x.feito ? 'checked' : ''}><span>${esc(x.titulo)}</span><em>${x.semData ? 'aguarda a reunião' : fmtData(x.data)}</em></label>`).join('')
-      : etapas('mensal').map(e => `<div class="pj-et prev"><input type="checkbox" disabled><span>${esc(e.nome)}</span><em>${rotuloDias(+e.dias || 0)}</em></div>`).join('')) : '';
+      : etapasObra(p, 'mensal').map(e => `<div class="pj-et prev"><input type="checkbox" disabled><span>${esc(e.nome)}</span><em>${rotuloDias(+e.dias || 0)}</em></div>`).join('')) : '';
   return `<div class="pj-ciclo"><div class="pj-per"><b>${ciclo === 'semanal' ? 'Semanal' : 'Mensal'}</b> · ${esc(rot)}</div>${st}${etHtml}</div>`;
 }
 function pontuaisDe(p) {
@@ -2143,6 +2143,7 @@ function modalProj(p) {
       <div class="f"><label>Feriados municipais (dia/mês, separados por vírgula)</label><input id="pFerLoc" value="${esc(p.feriadosLocais || '')}" placeholder="Ex.: 20/01, 24/06"></div>
       <div class="fr"><div class="f"><label>Agenda das reuniões</label><select id="pAgenda"><option value="">Automática</option>${todosCals().filter(k => k.podeEditar).map(k => { const v = k.padrao ? '@principal' : k.id; return `<option value="${esc(v)}" ${p.agendaId === v ? 'selected' : ''}>${k.fonte === 'google' ? 'Google' : 'Outlook'} · ${esc(k.nome)}</option>`; }).join('')}</select></div>
         <div class="f" style="flex:2"><label>Participantes padrão das reuniões</label>${campoParticipantes('pPart', p.participantes || '')}</div></div>
+      <div class="f"><label>Entregas do mensal desta obra <span class="hint">(separe por vírgula · vazio = padrão: ${esc(etapas('mensal').map(e => e.nome).join(', '))})</span></label><input id="pEtM" value="${esc(p.etapas && p.etapas.mensal ? p.etapas.mensal.map(e => e.nome).join(', ') : '')}" placeholder="${esc(etapas('mensal').map(e => e.nome).join(', '))}"></div>
       <div class="hint">A categoria gera as pendências automáticas desta obra (agendar reunião, relatórios, tarefas mensais), contando dias úteis com os feriados nacionais, do estado e os municipais acima.</div></div>
     <div class="f"><label>Descrição / observações</label><textarea id="pDesc">${esc(p.descricao)}</textarea></div>
     <div class="acts">${novo ? '' : `<button class="btn dan l" data-acao="excluirProj">Excluir</button>`}<button class="btn" data-acao="fechar">Cancelar</button><button class="btn pri" data-acao="salvarProj">Salvar</button></div>`);
@@ -2278,6 +2279,8 @@ document.addEventListener('click', async ev => {
       const catNova = $('#pCat').value; if (catNova && catNova !== p.categoria) p.controleDesde = ymd(segundaDe(hoje0()));
       { const pt = partesProjeto(p), cor = $('#pCorTag').value; if (pt.construtora) { D.config.coresConstrutora = D.config.coresConstrutora || {}; if (cor !== (corConstrutora(pt.construtora) || '')) D.config.coresConstrutora[normTxt(pt.construtora).trim()] = cor; delete p.corTag; } else p.corTag = cor; }
       Object.assign(p, { tag: $('#pTag').value.trim(), apelidos: $('#pApelidos').value.trim() }); cacheEvProj.clear();
+      { const nomes = $('#pEtM').value.split(',').map(x => x.trim()).filter(Boolean), ant = (p.etapas && p.etapas.mensal) || etapas('mensal');
+        p.etapas = Object.assign({}, p.etapas); if (nomes.length) p.etapas.mensal = nomes.map((n, i) => ({ id: i === 0 ? 'relatorios' : ((ant[i] && ant[i].id) || 'e' + i), nome: n, dias: (ant[i] && +ant[i].dias) || 0 })); else delete p.etapas.mensal; }
       Object.assign(p, { categoria: catNova, local: $('#pLocal').value.trim(), uf: $('#pUF').value, feriadosLocais: $('#pFerLoc').value.trim(), agendaId: $('#pAgenda').value, participantes: $('#pPart').value.trim() });
       if (!p.nome) return toast('Dê um nome ao projeto.', true);
       if (modalProj._novo) D.projetos.push(p);
@@ -2468,6 +2471,8 @@ const ETAPAS_PADRAO = {
   semanal: [],
   mensal: [{ id: 'relatorios', nome: 'Relatórios', dias: 0 }]
 };
+// entregas próprias da obra (se houver) ou as gerais
+function etapasObra(p, k) { const e = p && p.etapas && p.etapas[k]; return Array.isArray(e) && e.length ? e : etapas(k); }
 function etapas(k) { if (k !== 'semanal') k = 'mensal'; const e = (D.config.etapas || {})[k]; return Array.isArray(e) ? e : ETAPAS_PADRAO[k] || []; }
 function deslocUteis(d, n, c) { if (!n) return d; let x = d, k = 0; const st = n > 0 ? 1 : -1; for (let i = 0; i < 60 && k < Math.abs(n); i++) { x = addDays(x, st); if (ehUtil(x, c)) k++; } return x; }
 const rotuloDias = n => !n ? 'no dia da reunião' : n > 0 ? `${n} dia${n > 1 ? 's' : ''} út${n > 1 ? 'eis' : 'il'} depois` : `${-n} dia${n < -1 ? 's' : ''} út${n < -1 ? 'eis' : 'il'} antes`;
@@ -2507,7 +2512,7 @@ function tarefasControle(p, ini, fim) {
       const pkey = 'S:' + ymd(seg), r = ctlPeek(p.id, pkey), reu = dataReuniao(p.id, pkey), cob = mensalNaSemana(p, seg);
       const dReu = reu ? parseYmd(reu.data) : ultimoUtilSemana(seg, c), d1 = primeiroUtilSemana(seg, c);
       add(pkey, 'agendar', 'Agendar a reunião semanal', d1, { acao: 'agendar', ciclo: 'semanal', feito: !!reu || !!r.feitos.agendar || !!cob, reuniao: reu || cob, coberta: !reu && !!cob, sugestao: ymd(ultimoUtilSemana(seg, c)), periodo: 'semana de ' + fmtData(ymd(seg)) });
-      if (!cob) etapas('semanal').forEach(e => add(pkey, e.id, e.nome, deslocUteis(dReu, +e.dias || 0, c), { etapa: true, ciclo: 'semanal' }));
+      if (!cob) etapasObra(p, 'semanal').forEach(e => add(pkey, e.id, e.nome, deslocUteis(dReu, +e.dias || 0, c), { etapa: true, ciclo: 'semanal' }));
     }
   }
   if (cat.dia20) {
@@ -2519,7 +2524,7 @@ function tarefasControle(p, ini, fim) {
       add(pkey, 'agendar', `Agendar a reunião mensal (${nomeMes(ym)})`, d20, { acao: 'agendar', ciclo: 'mensal', feito: !!reu || !!r.feitos.agendar, reuniao: reu, alerta: true, periodo: nomeMes(ym) });
       { // entregas do mensal: com reunião, contam da data dela; sem reunião, ficam no último dia útil do mês (sem data definida)
         const dReu = reu ? parseYmd(reu.data) : (() => { let d = new Date(m.getFullYear(), m.getMonth() + 1, 0); while (!ehUtil(d, c)) d = addDays(d, -1); return d; })();
-        etapas('mensal').forEach(e => add(pkey, e.id, e.nome, reu ? deslocUteis(dReu, +e.dias || 0, c) : dReu, { etapa: true, ciclo: 'mensal', mensal: nomeMes(ym), reuniao: reu, semData: !reu }));
+        etapasObra(p, 'mensal').forEach(e => add(pkey, e.id, e.nome, reu ? deslocUteis(dReu, +e.dias || 0, c) : dReu, { etapa: true, ciclo: 'mensal', mensal: nomeMes(ym), reuniao: reu, semData: !reu }));
       }
     }
   }
@@ -2579,7 +2584,7 @@ function modalAgendar(pid, pkey) {
     <div class="box aEnt"><b>${sem ? 'Reunião semanal' : 'Reunião mensal (medição)'}: o que vem junto</b><div id="aEntregas"></div></div>
     <p class="hint" id="aAviso"></p>
     <div class="acts">${reu && reu.it ? `<button class="btn l" data-agendar-desvincular="${pid}|${pkey}" title="Tira o vínculo desta obra com a reunião; a reunião continua na agenda">Desvincular</button>` : ''}${(reu && !(reu.it && reu.it.controle && reu.it.controle !== pid + '|' + pkey)) || (!reu && ctlPeek(pid, pkey).feitos.agendar) ? `<button class="btn dan ${reu && reu.it ? '' : 'l'}" data-agendar-desfazer="${pid}|${pkey}" title="Volta para 'a agendar'${reu && reu.it ? ' e apaga a reunião da agenda' : ''}">Desfazer agendamento</button>` : reu ? '' : `<button class="btn l" data-agendar-fora="${pid}|${pkey}" title="Só registra a data; não cria evento">Já agendei por fora</button>`}<button class="btn" data-acao="fechar">Cancelar</button><button class="btn pri" data-agendar-criar="${pid}|${pkey}">Criar reunião na agenda</button></div>`);
-  const lEt = sem ? etapas('semanal') : etapas('mensal');
+  const lEt = sem ? etapasObra(p, 'semanal') : etapasObra(p, 'mensal');
   const optSem = () => { const el = $('#aValeSem'); if (!el) return; const d = $('#aData').value, atual = el.dataset.toque ? el.value : el.dataset.atual; if (!d) return;
     const s0 = segundaDe(parseYmd(d)), sA = addDays(s0, -7), op = [['', 'Não — a semanal é separada'], ['S:' + ymd(s0), 'Sim, da semana de ' + fmtData(ymd(s0)) + ' (a da reunião)'], ['S:' + ymd(sA), 'Sim, da semana de ' + fmtData(ymd(sA)) + ' (a anterior)']];
     if (atual && !op.some(o => o[0] === atual)) op.push([atual, 'Sim, da semana de ' + fmtData(atual.slice(2))]);
@@ -3268,6 +3273,7 @@ function telaLogin(msg) {
     D.config.vinculosZerados1 = true; salvar();
   }
   if (!D.config.relatoriosNome1) { const l = (D.config.etapas || {}).mensal; if (Array.isArray(l)) l.forEach(e => { if (/^enviar os relat[óo]rios$/i.test(e.nome)) e.nome = 'Relatórios'; }); D.config.relatoriosNome1 = true; salvar(); }
+  if (!D.config.copaProject1) { const cp = D.projetos.find(p => /copa studios/i.test(p.nome)); if (cp) { cp.etapas = Object.assign({}, cp.etapas, { mensal: [{ id: 'relatorios', nome: 'Relatórios + Project', dias: 0 }] }); } D.config.copaProject1 = true; salvar(); }
   if (!D.config.etapasV2) { const ant = (D.config.etapas || {}).sienge_mensal; D.config.etapas = { semanal: [], mensal: Array.isArray(ant) && ant.length ? ant : ETAPAS_PADRAO.mensal }; D.config.etapasV1 = D.config.etapasV2 = true; salvar(); }
   gRestaurar();
   render();
