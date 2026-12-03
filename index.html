@@ -3323,7 +3323,7 @@ function telaLogin(msg) {
   $('#view').innerHTML = `<div class="card" style="max-width:520px;margin:40px auto;text-align:center;padding:32px">
     <div style="font-size:40px">✔</div><h2 style="margin:8px 0">Meus Afazeres</h2>
     <p class="hint">Entre com sua conta Microsoft para ver suas tarefas e sua agenda do Outlook.</p>
-    ${msg ? `<p class="tag err" style="display:block;padding:8px;margin:12px 0">${esc(msg)}</p>` : ''}
+    ${msg ? `<p class="tag err" style="display:block;padding:8px 10px;margin:12px 0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.4">${/AADSTS9002326/.test(msg) ? `<b>O endereço ${esc(REDIRECT)} precisa estar como "Single-page application" no Azure</b> (App registrations → Authentication), e não como "Web".<br><small>` + esc(msg) + '</small>' : esc(msg)}</p>` : ''}
     <button class="btn pri" style="margin-top:10px;padding:10px 22px" data-acao="entrar">Entrar com a Microsoft</button></div>`;
 }
 function telaLoginSB(msg) {
@@ -3332,7 +3332,7 @@ function telaLoginSB(msg) {
   $('#view').innerHTML = `<div class="card" style="max-width:420px;margin:40px auto;padding:30px">
     <h2 style="margin:0 0 4px;text-align:center">Entrar no banco de dados</h2>
     <p class="hint" style="text-align:center;margin:0 0 16px">Use o e-mail e a senha do usuário criado no Supabase. Só é pedido uma vez neste aparelho.</p>
-    ${msg ? `<p class="tag err" style="display:block;padding:8px;margin:0 0 12px">${esc(msg)}</p>` : ''}
+    ${msg ? `<p class="tag err" style="display:block;padding:8px 10px;margin:0 0 12px;white-space:normal;overflow-wrap:anywhere">${esc(msg)}</p>` : ''}
     <form id="sbForm"><div class="f"><label>E-mail</label><input id="sbEmail" type="email" autocomplete="username" required></div>
     <div class="f"><label>Senha</label><input id="sbSenha" type="password" autocomplete="current-password" required></div>
     <button class="btn pri" style="width:100%;padding:10px;margin-top:6px" type="submit">Entrar</button></form></div>`;
