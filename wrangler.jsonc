@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers: publica os arquivos estáticos do repositório (index.html, ícones, manifesto)
+  "name": "jarvis",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "single-page-application"
+  }
+}
