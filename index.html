@@ -1966,7 +1966,6 @@ function vConfig0() {
         ${etapas(k).map((e, i) => `<div class="etr"><span>${i + 2}</span><input data-etn="${k}|${i}" value="${esc(e.nome)}"><select data-etd="${k}|${i}">${[-3, -2, -1, 0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${(+e.dias || 0) === n ? 'selected' : ''}>${rotuloDias(n)}</option>`).join('')}</select><button class="lnk" data-etx="${k}|${i}" title="Remover">✕</button></div>`).join('')}
         ${!etapas(k).length ? `<div class="hint" style="margin:2px 0 6px 28px">${k === 'semanal' ? 'Sem entregas: só a reunião.' : 'Sem entregas.'}</div>` : ''}
         <button class="btn sm" data-eta="${k}">+ Entrega</button></div>`).join('')}</div>
-    <div class="card"><h3>Instalar como app</h3>${instalado() ? '<p class="hint">Já está aberta como app.</p>' : pedidoInstalar ? '<p class="hint">Abre numa janela própria, com ícone na barra de tarefas ou na tela inicial.</p><button class="btn pri" data-acao="instalarApp">Instalar a Agenda</button>' : '<p class="hint">No Chrome ou no Edge do computador: menu ⋮ → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b> (no Edge: ⋯ → <b>Aplicativos</b> → <b>Instalar este site como um aplicativo</b>). No iPhone: Safari → Compartilhar → <b>Adicionar à Tela de Início</b>. No Android: Chrome → ⋮ → <b>Instalar app</b>.</p>'}</div>
     <div class="card"><h3>Cores das categorias</h3>
       <p class="hint" style="margin-top:-4px">Usadas nas demandas, nas bolinhas do dia e nos cartões de Tarefas.</p>
       ${CATS_COR.map(([k, n]) => { const own = (D.config.coresCategoria || {})[k], c = corCategoria(k); return `<div class="corcat">${botaoCor('cat', k, c)}<b>${n}</b><span class="hint">${own ? 'personalizada' : k === 'rnunes' ? 'padrão: roxo da agenda do Rodrigo Nunes' : 'padrão'}</span></div>`; }).join('')}</div>
@@ -2328,7 +2327,6 @@ document.addEventListener('click', async ev => {
     case 'ativarCat': return ativarCategorias();
     case 'ctAdd': { if (addContato($('#ctNome').value, $('#ctEmail').value, $('#ctEmp').value, $('#ctCargo').value)) { toast('Contato salvo.'); render(); setTimeout(() => $('#ctNome') && $('#ctNome').focus(), 50); } return; }
     case 'sbSair': { if (!confirm('Sair do banco de dados neste aparelho?')) return; gravar().finally(() => { sbSair(); location.reload(); }); return; }
-    case 'instalarApp': { if (!pedidoInstalar) return; pedidoInstalar.prompt(); pedidoInstalar.userChoice.finally(() => { pedidoInstalar = null; render(); }); return; }
     case 'toggleRN': { const k = chaveRN(); filtroOff.has(k) ? filtroOff.delete(k) : filtroOff.add(k); gravarFiltro(); return render(); }
     case 'abrirFiltro': filtroAberto = !filtroAberto; return renderFiltros();
     case 'filtroTodas': filtroOff.clear(); gravarFiltro(); return render();
@@ -3324,11 +3322,6 @@ function verificarLembretes() {
   });
 }
 
-/* ================= instalar como app ================= */
-let pedidoInstalar = null;
-window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); pedidoInstalar = ev; if (vista === 'config') render(); });
-window.addEventListener('appinstalled', () => { pedidoInstalar = null; toast('Agenda instalada como app.'); if (vista === 'config') render(); });
-const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 /* ================= início ================= */
 function telaLogin(msg) {
   document.body.classList.add('login');
