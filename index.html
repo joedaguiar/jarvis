@@ -667,7 +667,59 @@ function normalizar() {
   D.config = Object.assign({ fuso: 'E. South America Standard Time', calendarioPadrao: '', calendariosVisiveis: null, lembretePadrao: 15, notificacoes: true }, D.config || {});
   D.areas = D.areas || []; D.projetos = D.projetos || []; D.itens = (D.itens || []).map(i => Object.assign(novoItemBase({}), i));
 }
+/* ================= Supabase (banco de dados) ================= */
+const SB = { url: 'https://apcpneqncfsgcmeyaazi.supabase.co', key: 'sb_publishable_SpuR-D7S8pf9qYYgL1dQRw_KY4qQrS_' };
+let sbSessao = (() => { try { return JSON.parse(localStorage.getItem('sbSessao')) || null; } catch { return null; } })();
+let sbFalhou = false;
+const sbAtivo = () => !!(SB.url && SB.key) && !sbFalhou;
+const sbLogado = () => !!(sbSessao && sbSessao.refresh_token);
+function sbGuardar(j) { sbSessao = { access_token: j.access_token, refresh_token: j.refresh_token, expira: Date.now() + (j.expires_in || 3600) * 1000, user: j.user ? { id: j.user.id, email: j.user.email } : (sbSessao && sbSessao.user) }; try { localStorage.setItem('sbSessao', JSON.stringify(sbSessao)); } catch { } }
+async function sbAuth(tipo, corpo) {
+  const r = await fetch(`${SB.url}/auth/v1/token?grant_type=${tipo}`, { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || ('erro ' + r.status));
+  sbGuardar(j); return j;
+}
+async function sbEntrar(email, senha) { return sbAuth('password', { email, password: senha }); }
+function sbSair() { sbSessao = null; try { localStorage.removeItem('sbSessao'); } catch { } }
+async function sbToken() {
+  if (!sbLogado()) throw new Error('sem sessão do Supabase');
+  if (Date.now() > sbSessao.expira - 60000) {
+    try { await sbAuth('refresh_token', { refresh_token: sbSessao.refresh_token }); }
+    catch (e) { sbSair(); throw new Error('a sessão do Supabase expirou, entre de novo'); }
+  }
+  return sbSessao.access_token;
+}
+async function sbReq(metodo, caminho, corpo, prefer) {
+  const t = await sbToken();
+  const h = { apikey: SB.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
+  if (prefer) h.Prefer = prefer;
+  const r = await fetch(`${SB.url}/rest/v1/${caminho}`, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store' });
+  if (r.status === 401) { sbSair(); throw new Error('a sessão do Supabase expirou, entre de novo'); }
+  const txt = await r.text(), j = txt ? JSON.parse(txt) : null;
+  if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('erro ' + r.status));
+  return j;
+}
+let sbVersao = 0;
+async function carregarOneDrive() {
+  const t = await token();
+  const r = await fetch(`${GRAPH}${PASTA}/dados.json:/content`, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) { const j = await r.json().catch(() => null); throw new Error((j && j.error && j.error.message) || ('erro ' + r.status)); }
+  return r.json();
+}
 async function carregar() {
+  if (sbAtivo()) {
+    const l = await sbReq('GET', 'jarvis_dados?select=dados,versao,atualizado_em');
+    if (l && l.length) { D = l[0].dados; sbVersao = +l[0].versao || 1; normalizar(); carregado = true; return; }
+    // primeira vez: traz o que está no OneDrive para o Supabase
+    const od = conectado() ? await carregarOneDrive().catch(() => null) : null;
+    D = od || semente(); normalizar(); carregado = true;
+    await sbReq('POST', 'jarvis_dados', { user_id: sbSessao.user.id, dados: D, versao: 1 }, 'return=minimal');
+    sbVersao = 1;
+    if (od) toast('Seus dados foram copiados do OneDrive para o Supabase.');
+    return;
+  }
   const t = await token();
   const r = await fetch(`${GRAPH}${PASTA}/dados.json:/content`, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
   if (r.status === 404) { D = semente(); carregado = true; await gravar(); return; }
@@ -683,7 +735,23 @@ async function putArquivo(caminho, txt) {
 }
 async function gravar() {
   clearTimeout(tSalvar);
-  if (!carregado || !conectado()) return;
+  if (!carregado) return;
+  if (sbAtivo()) {
+    if (!sbLogado()) return;
+    try {
+      const hojeS = ymd(new Date()), backup = D.config.ultimoBackup !== hojeS;
+      if (backup) D.config.ultimoBackup = hojeS;
+      sbVersao++;
+      await sbReq('PATCH', `jarvis_dados?user_id=eq.${sbSessao.user.id}`, { dados: D, versao: sbVersao, atualizado_em: new Date().toISOString() }, 'return=minimal');
+      alterado = false;
+      if (backup) {
+        sbReq('POST', 'jarvis_backups', { user_id: sbSessao.user.id, dados: D }, 'return=minimal').catch(() => { });
+        if (conectado()) putArquivo(`backups/dados-${hojeS}.json`, JSON.stringify(D)).catch(() => { }); // segunda cópia no OneDrive
+      }
+    } catch (e) { toast('Não consegui salvar no Supabase: ' + e.message, true); }
+    return;
+  }
+  if (!conectado()) return;
   try {
     const hojeS = ymd(new Date()), backup = D.config.ultimoBackup !== hojeS;
     if (backup) D.config.ultimoBackup = hojeS;
@@ -1913,7 +1981,7 @@ function vConfig0() {
       <div class="f"><label>Ajustes do estado ${esc(vConfig._ufVer || D.config.ufPadrao || 'RJ')} (um por linha: <code>+MM-DD Nome</code> para acrescentar, <code>-MM-DD</code> para remover)</label><textarea id="cfgFerAj" style="min-height:60px">${esc([...(cfgFer().extras[vConfig._ufVer || D.config.ufPadrao || 'RJ'] || []).map(x => '+' + x), ...(cfgFer().removidos[vConfig._ufVer || D.config.ufPadrao || 'RJ'] || []).map(x => '-' + x)].join('\n'))}</textarea></div>
       <button class="btn sm" data-acao="salvarFer">Salvar ajustes</button>
       <p class="hint">Feriados municipais ficam no cadastro de cada obra.</p></div>
-    <div class="card"><h3>Cópia de segurança</h3><p class="hint">Os dados ficam no seu OneDrive, em <b>Apps / MeusAfazeres / dados.json</b>, com uma cópia por dia na pasta <b>backups</b>.</p></div>
+    <div class="card"><h3>Cópia de segurança</h3><p class="hint">${sbAtivo() ? `Os dados ficam no Supabase${sbSessao && sbSessao.user ? ' (' + esc(sbSessao.user.email || '') + ')' : ''}, com uma cópia por dia lá e outra no OneDrive, em <b>Apps / MeusAfazeres / backups</b>. <button class="btn sm" data-acao="sbSair" style="margin-left:6px">Sair do banco de dados</button>` : 'Os dados ficam no seu OneDrive, em <b>Apps / MeusAfazeres / dados.json</b>, com uma cópia por dia na pasta <b>backups</b>.'}</p></div>
   </div></div>`;
 }
 
@@ -2252,6 +2320,7 @@ document.addEventListener('click', async ev => {
     case 'excluirSerie': return excluirSerie();
     case 'ativarCat': return ativarCategorias();
     case 'ctAdd': { if (addContato($('#ctNome').value, $('#ctEmail').value, $('#ctEmp').value, $('#ctCargo').value)) { toast('Contato salvo.'); render(); setTimeout(() => $('#ctNome') && $('#ctNome').focus(), 50); } return; }
+    case 'sbSair': { if (!confirm('Sair do banco de dados neste aparelho?')) return; gravar().finally(() => { sbSair(); location.reload(); }); return; }
     case 'toggleRN': { const k = chaveRN(); filtroOff.has(k) ? filtroOff.delete(k) : filtroOff.add(k); gravarFiltro(); return render(); }
     case 'abrirFiltro': filtroAberto = !filtroAberto; return renderFiltros();
     case 'filtroTodas': filtroOff.clear(); gravarFiltro(); return render();
@@ -3253,15 +3322,40 @@ function telaLogin(msg) {
   $('#titulo').textContent = 'Meus Afazeres'; $('#filtros').innerHTML = ''; $('#outlookStatus').innerHTML = '';
   $('#view').innerHTML = `<div class="card" style="max-width:520px;margin:40px auto;text-align:center;padding:32px">
     <div style="font-size:40px">✔</div><h2 style="margin:8px 0">Meus Afazeres</h2>
-    <p class="hint">Entre com sua conta Microsoft para ver suas tarefas e sua agenda do Outlook.<br>Seus dados ficam salvos no seu OneDrive.</p>
+    <p class="hint">Entre com sua conta Microsoft para ver suas tarefas e sua agenda do Outlook.</p>
     ${msg ? `<p class="tag err" style="display:block;padding:8px;margin:12px 0">${esc(msg)}</p>` : ''}
     <button class="btn pri" style="margin-top:10px;padding:10px 22px" data-acao="entrar">Entrar com a Microsoft</button></div>`;
+}
+function telaLoginSB(msg) {
+  document.body.classList.add('login');
+  $('#titulo').textContent = 'Meus Afazeres'; $('#filtros').innerHTML = ''; $('#outlookStatus').innerHTML = '';
+  $('#view').innerHTML = `<div class="card" style="max-width:420px;margin:40px auto;padding:30px">
+    <h2 style="margin:0 0 4px;text-align:center">Entrar no banco de dados</h2>
+    <p class="hint" style="text-align:center;margin:0 0 16px">Use o e-mail e a senha do usuário criado no Supabase. Só é pedido uma vez neste aparelho.</p>
+    ${msg ? `<p class="tag err" style="display:block;padding:8px;margin:0 0 12px">${esc(msg)}</p>` : ''}
+    <form id="sbForm"><div class="f"><label>E-mail</label><input id="sbEmail" type="email" autocomplete="username" required></div>
+    <div class="f"><label>Senha</label><input id="sbSenha" type="password" autocomplete="current-password" required></div>
+    <button class="btn pri" style="width:100%;padding:10px;margin-top:6px" type="submit">Entrar</button></form></div>`;
+  $('#sbForm').addEventListener('submit', async ev => {
+    ev.preventDefault(); const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
+    try { await sbEntrar($('#sbEmail').value.trim(), $('#sbSenha').value); location.reload(); }
+    catch (e) { telaLoginSB(/invalid/i.test(e.message) ? 'E-mail ou senha incorretos.' : 'Não consegui entrar: ' + e.message); }
+  });
+  setTimeout(() => $('#sbEmail') && $('#sbEmail').focus(), 50);
 }
 (async function () {
   await iniciarMsal();
   if (!conectado()) return telaLogin(erroOutlook);
+  if (sbAtivo() && !sbLogado()) return telaLoginSB();
   try { await carregar(); }
-  catch (e) { return telaLogin('Não consegui ler seus dados no OneDrive: ' + e.message); }
+  catch (e) {
+    if (sbAtivo() && !sbLogado()) return telaLoginSB(e.message);
+    if (sbAtivo()) { // Supabase fora do ar ou sem a tabela: segue com o OneDrive
+      console.error('Supabase', e); sbFalhou = true;
+      try { await carregar(); toast('O banco de dados (Supabase) não respondeu: ' + e.message + '. Usando o OneDrive por enquanto.', true); }
+      catch (e2) { return telaLogin('Não consegui ler seus dados: ' + e2.message); }
+    } else return telaLogin('Não consegui ler seus dados: ' + e.message);
+  }
   document.body.classList.remove('login');
   garantirPessoal();
   migrarProjetos();
