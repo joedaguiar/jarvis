@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meus Afazeres</title>
+<title>Agenda</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3b52">
+<meta name="apple-mobile-web-app-title" content="Agenda">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -449,7 +455,7 @@ body.login #nav,body.login #nav2{display:none}
 <body>
 <div id="app">
 <aside id="side">
-  <h1><span class="logo"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><path d="M8 12.4l2.8 2.8L16.4 9.4"/></svg></span><span class="tx">Meus Afazeres</span></h1>
+  <h1><span class="logo"><img src="icon.svg" width="26" height="26" alt="" style="display:block;border-radius:7px"></span><span class="tx">Agenda</span></h1>
   <nav id="nav">
     <button data-v="painel" title="Painel"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2"/><rect x="3" y="15" width="7.5" height="6" rx="2"/></svg></span><span class="tx">Painel</span></button>
     <button data-v="calendario" title="Calendário"><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg></span><span class="tx">Calendário</span></button>
@@ -3319,16 +3325,16 @@ function verificarLembretes() {
 /* ================= início ================= */
 function telaLogin(msg) {
   document.body.classList.add('login');
-  $('#titulo').textContent = 'Meus Afazeres'; $('#filtros').innerHTML = ''; $('#outlookStatus').innerHTML = '';
+  $('#titulo').textContent = 'Agenda'; $('#filtros').innerHTML = ''; $('#outlookStatus').innerHTML = '';
   $('#view').innerHTML = `<div class="card" style="max-width:520px;margin:40px auto;text-align:center;padding:32px">
-    <div style="font-size:40px">✔</div><h2 style="margin:8px 0">Meus Afazeres</h2>
+    <img src="icon.svg" width="64" height="64" alt="" style="display:block;margin:0 auto;border-radius:16px"><h2 style="margin:12px 0 8px">Agenda</h2>
     <p class="hint">Entre com sua conta Microsoft para ver suas tarefas e sua agenda do Outlook.</p>
     ${msg ? `<p class="tag err" style="display:block;padding:8px 10px;margin:12px 0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.4">${/AADSTS9002326/.test(msg) ? `<b>O endereço ${esc(REDIRECT)} precisa estar como "Single-page application" no Azure</b> (App registrations → Authentication), e não como "Web".<br><small>` + esc(msg) + '</small>' : esc(msg)}</p>` : ''}
     <button class="btn pri" style="margin-top:10px;padding:10px 22px" data-acao="entrar">Entrar com a Microsoft</button></div>`;
 }
 function telaLoginSB(msg) {
   document.body.classList.add('login');
-  $('#titulo').textContent = 'Meus Afazeres'; $('#filtros').innerHTML = ''; $('#outlookStatus').innerHTML = '';
+  $('#titulo').textContent = 'Agenda'; $('#filtros').innerHTML = ''; $('#outlookStatus').innerHTML = '';
   $('#view').innerHTML = `<div class="card" style="max-width:420px;margin:40px auto;padding:30px">
     <h2 style="margin:0 0 4px;text-align:center">Entrar no banco de dados</h2>
     <p class="hint" style="text-align:center;margin:0 0 16px">Use o e-mail e a senha do usuário criado no Supabase. Só é pedido uma vez neste aparelho.</p>
